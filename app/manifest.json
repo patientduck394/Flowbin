@@ -1,0 +1,16 @@
+{
+  "name": "Flowbin — Cloud Workspace",
+  "short_name": "Flowbin",
+  "description": "A Notion-style workspace with pages, databases, tasks, workflows and forms, a read-only JSON address and live collaboration for people and agents.",
+  "start_url": "app.html",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a0a",
+  "theme_color": "#050505",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}

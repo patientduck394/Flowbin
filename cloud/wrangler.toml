@@ -1,0 +1,26 @@
+name = "flowbin"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+# flowbin.radii-office.com (the radii-office.com site must be in the same Cloudflare account)
+routes = [{ pattern = "flowbin.radii-office.com", custom_domain = true }]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "404-page"
+run_worker_first = ["/api/*", "/mcp", "/s/*", "/f/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "flowbin-db"
+database_id = "b0e71eca-0c1d-45f4-af10-95931cfb239c"
+
+# One live room per shared workspace: it connects every open tab and shows who is where
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

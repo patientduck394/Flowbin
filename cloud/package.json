@@ -1,0 +1,12 @@
+{
+  "name": "flowbin-cloud",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Flowbin Cloud: accounts and workspace sync for Flowbin, a Cloudflare Worker + D1 that also serves the app.",
+  "license": "Unlicense",
+  "scripts": {
+    "sync": "bash sync.sh",
+    "dev": "bash sync.sh && ../beta/node_modules/.bin/wrangler dev",
+    "deploy": "bash sync.sh && ../beta/node_modules/.bin/wrangler deploy"
+  }
+}
