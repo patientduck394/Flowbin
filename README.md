@@ -1,3 +1,8 @@
+<div align="center"><img width="3080" height="1080" alt="Flowbin banner" src="https://github.com/user-attachments/assets/a7da554c-bdfa-48b3-8d94-cdc60ab616b3" /></div>
+<br/>
+<div align="center"><img alt="Static Badge" src="https://img.shields.io/badge/license-Unlicense_%26_CC0-blue">
+</div>
+
 # Flowbin
 
 A calm workspace for **pages, tasks, databases and workflows**, written in Keydown. It runs in your browser (and offline), and a Cloudflare Worker adds accounts, shared workspaces, live collaboration and a small API for agents.
