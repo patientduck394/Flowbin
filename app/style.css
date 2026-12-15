@@ -1,7 +1,7 @@
 /* Flowbin (Unlicense / CC0). Calm, roomy, clear. Blue and orange accents like the rest of Radii Office. */
 /* Flowbin (Unlicense / CC0). Corporate: black, greys, Froggy green and white. Flat, sharp and quiet. */
 :root, :root[data-theme="dark"] {
-    --accent: #6fd42f; --accent2: #6fd42f; --on-accent: #050805; --accent-text: #6fd42f; --moss: #2f7d06; --ember: #b85a00; --bun: #ff8a1f;
+    --accent: #6fd42f; --accent2: #6fd42f; --on-accent: #050805; --accent-text: #6fd42f; --moss: #2f7d06; --ember: #b85a00; --bun: #ff8a1f; --dex: #3d8bff; --cobalt: #1f56c4;
     --bg: #0a0a0a; --panel: #111111; --side: #050505; --line: #242424; --hover: #1b1b1b; --text: #f2f2f2; --muted: #8c8c8c; --input: #0d0d0d;
     --good: #6fd42f; --bad: #ff5a4f; --warn: #e0b340; --shadow: 0 12px 40px rgba(0, 0, 0, .7); --r: 4px;
     --font: 'Inter', 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif; color-scheme: dark;
@@ -487,3 +487,37 @@ body.focusmode #side, body.focusmode .mobbar, body.focusmode .pbar, body.focusmo
 .libdoc-b { max-height: 380px; overflow: auto; padding: 4px 18px 8px; font-size: 14px; } .libdoc-b h1 { font-size: 1.35em; margin: .6em 0 .3em; } .libdoc-b h2 { font-size: 1.1em; margin: .9em 0 .3em; } .libdoc-b table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: .95em; } .libdoc-b th, .libdoc-b td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 .libdoc-act { padding: 8px 14px 0; } .libtype { border: 1px solid color-mix(in srgb, #22d3ee 55%, transparent); background: var(--panel); color: var(--text); border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 13px; }
 .libdoc-b > * { margin-top: 0 !important; } .libdoc-b h1, .libdoc-b h2, .libdoc-b h3 { margin: 12px 0 2px !important; padding: 0 !important; line-height: 1.25; } .libdoc-b p, .libdoc-b ul, .libdoc-b ol, .libdoc-b table { margin: 0 0 6px !important; } .libdoc-b li { margin: 1px 0; }
+
+/* teamwork: teams, reviews, reactions */
+.tw-team { display: flex; align-items: center; gap: 10px; margin-top: 12px; } .tw-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
+.tw-members { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 4px 22px; }
+.tw-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 999px; border: 1px solid var(--line, #3a3a3a); font-size: 13px; }
+.tw-chip.st-approved { border-color: #4ade80; } .tw-chip.st-changes { border-color: #f87171; } .tw-chip .ico, .tw-chip svg { width: 14px; height: 14px; }
+.tw-x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px; opacity: .6; display: inline-flex; } .tw-x:hover { opacity: 1; }
+.tw-reacts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.tw-react { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line, #3a3a3a); background: none; color: inherit; cursor: pointer; font-size: 12px; }
+.tw-react svg { width: 14px; height: 14px; } .tw-react.empty { opacity: .45; } .tw-react.empty:hover { opacity: 1; } .tw-react.on { border-color: #4ade80; background: rgba(74, 222, 128, .15); } .tw-react:disabled { cursor: default; }
+.tw-review { border: 1px solid var(--line, #3a3a3a); border-left: 4px solid #facc15; border-radius: 16px; padding: 12px 16px; margin-bottom: 14px; } .tw-review.st-approved { border-left-color: #4ade80; } .tw-review.st-changes { border-left-color: #f87171; }
+.tw-rh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .tw-note { margin: 8px 0 0; opacity: .85; } .tw-who { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; } .tw-warn { margin: 4px 0 10px; color: #facc15; font-size: 13px; }
+.tw-pick { max-height: 240px; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin: 10px 0; } .tw-opt { display: flex; align-items: center; gap: 8px; padding: 6px 4px; cursor: pointer; border-radius: 8px; } .tw-opt:hover { background: rgba(127, 127, 127, .12); }
+.tw-rrow { text-decoration: none; color: inherit; }
+
+/* a live Pally design inside a page */
+.dz { display: flex; flex-direction: column; gap: 10px; } .dzbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .dzbar svg { width: 18px; height: 18px; }
+.dzf { width: 100%; height: calc(100vh - 250px); min-height: 520px; border: 1px solid var(--line, #3a3a3a); border-radius: 16px; background: #1d1d22; }
+
+/* Lib skills: wide code never pushes the bubble past the panel */
+.libchat .libcol, .libquick .libcol { min-width: 0; max-width: 100%; } .libchat .libmsg pre, .libquick .libmsg pre { overflow-x: auto; max-width: 100%; } .libchat .libmsg, .libquick .libmsg { min-width: 0; max-width: 100%; overflow-wrap: anywhere; } .libstyleprev span { transition: transform .2s; } .libstyleprev span:hover { transform: scale(1.06); }
+
+/* My Cheatsheet */
+.libsheet { display: grid; gap: 8px; margin-top: 8px; min-width: 0; }
+.libs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .libs-head b { display: inline-flex; align-items: center; gap: 6px; } .libs-note { opacity: .7; }
+.libs-list { display: grid; gap: 6px; max-height: 340px; overflow: auto; }
+.libs-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 10px; padding: 8px 10px; border: 1px solid var(--line); border-left: 4px solid #22d3ee; border-radius: 10px; }
+.libs-pv { align-self: center; overflow: hidden; } .libs-mid { display: grid; gap: 2px; min-width: 0; } .libs-mid code { overflow-wrap: anywhere; font-size: 12px; }
+.libs-name, .libs-memo { width: 100%; border: 0; border-bottom: 1px dashed var(--line); background: none; color: inherit; font: inherit; padding: 1px 0; } .libs-name { font-weight: 700; } .libs-memo { font-size: 12px; }
+.libs-btns { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.libs-add { display: flex; gap: 6px; } .libs-add .inp { flex: 1; min-width: 0; }
+.libsheetbtn { padding: 8px 11px; flex: none; }
+.libg-cell { position: relative; display: grid; min-width: 0; } .libg-star { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(34,211,238,.16); color: inherit; cursor: pointer; opacity: 0; transition: opacity .12s; } .libg-cell:hover .libg-star, .libg-star:focus-visible { opacity: 1; } .libg-star .ic { width: 13px; height: 13px; }
+@media (hover: none) { .libg-star { opacity: .8; } }

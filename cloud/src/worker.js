@@ -10,7 +10,7 @@ const SESSION_DAYS = 30;
 const MAX_WS_CHARS = 1800000;   // all items of one workspace
 const MAX_ITEM = 600000;        // one item (a very long page)
 const DAY = 86400000;
-const ROLES = ['owner', 'editor', 'viewer'];
+const ROLES = ['owner', 'editor', 'commenter', 'viewer'];
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE, display TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, recovery_salt TEXT, recovery_hash TEXT, created INTEGER NOT NULL)`,
@@ -149,23 +149,50 @@ async function pushItems(env, spaceId, ops, actor) {
 class HttpError extends Error { constructor(m, status) { super(m); this.status = status || 400; } }
 
 // mentions in comments and the "Assignee" column land in the inbox of the person or agent
+async function teamsOf(env, spaceId) {
+  const r = await env.DB.prepare("SELECT data FROM items WHERE space_id=? AND key='s:settings'").bind(spaceId).first();
+  try { return (r && r.data ? JSON.parse(r.data).teams : null) || []; } catch (e) { return []; }
+}
+// a name can be a person, an agent or a team: a team stands for everyone in it
+async function expandNames(env, spaceId, names) {
+  const teams = await teamsOf(env, spaceId), out = new Set();
+  for (const n of names) { const t = teams.find((x) => slug(x.name) === slug(n) || String(x.slug || '') === String(n).toLowerCase()); if (t) for (const m of t.members || []) out.add(String(m).toLowerCase()); else out.add(String(n).toLowerCase()); }
+  return out;
+}
+async function sendInbox(env, spaceId, names, kind, ref, title, text, from) {
+  for (const n of names) {
+    const agent = await env.DB.prepare('SELECT id, name FROM agents WHERE space_id=? AND slug=?').bind(spaceId, slug(n)).first();
+    if (agent) { await env.DB.prepare('INSERT INTO inbox(space_id,to_kind,to_id,at,kind,ref,title,text,from_name) VALUES(?,?,?,?,?,?,?,?,?)').bind(spaceId, 'agent', agent.id, now(), kind, ref, title || '', String(text).slice(0, 500), from).run(); continue; }
+    const u = await env.DB.prepare('SELECT u.id FROM users u JOIN members m ON m.user_id=u.id WHERE m.space_id=? AND (u.username=? OR LOWER(u.display)=?)').bind(spaceId, n, n).first();
+    if (!u || (kind !== 'mention' && false)) continue;
+    const dup = await env.DB.prepare("SELECT id FROM inbox WHERE space_id=? AND to_kind='user' AND to_id=? AND kind=? AND ref=? AND text=? AND at>?").bind(spaceId, String(u.id), kind, ref, String(text).slice(0, 500), now() - 600000).first();
+    if (!dup) await env.DB.prepare('INSERT INTO inbox(space_id,to_kind,to_id,at,kind,ref,title,text,from_name) VALUES(?,?,?,?,?,?,?,?,?)').bind(spaceId, 'user', String(u.id), now(), kind, ref, title || '', String(text).slice(0, 500), from).run();
+  }
+}
 async function maybeInbox(env, spaceId, o, actor, title) {
-  const names = new Set(); let text = '', ref = o.key, kind = 'mention';
-  if (o.key[0] === 'c' && o.data && (o.base | 0) === 0) { for (const m of o.data.mentions || []) names.add(String(m).toLowerCase()); text = o.data.text; ref = 'p:' + o.data.page; }
+  let names = new Set(), text = '', ref = o.key, kind = 'mention';
+  if (o.key[0] === 'c' && o.data && o.data.review && o.data.review.to && (o.base | 0) === 0) {
+    // someone answered a review: the person who asked hears about it
+    const rv = o.data.review; await sendInbox(env, spaceId, new Set([String(rv.to).toLowerCase()]), 'review', 'p:' + o.data.page, title, (rv.st === 'approved' ? 'Approved' : 'Asked for changes') + (String(o.data.text || '').replace(/^(Approved this page|Asked for changes):?\s*/, '') ? ': ' + String(o.data.text).replace(/^(Approved this page|Asked for changes):?\s*/, '').slice(0, 300) : ''), actor.name); return;
+  }
+  else if (o.key[0] === 'c' && o.data && (o.base | 0) === 0) { for (const m of o.data.mentions || []) names.add(String(m).toLowerCase()); text = o.data.text; ref = 'p:' + o.data.page; }
+  else if (o.key[0] === 'p' && o.data && o.data.review && o.data.review.event) {
+    // a review was asked for, or answered: reviewers hear about a request, the person who asked hears about the answer
+    const ev = o.data.review.event; if (!ev.at || Date.now() - ev.at > 300000) return;
+    const rv = o.data.review; ref = o.key; kind = 'review';
+    if (ev.kind === 'requested') { const to = await expandNames(env, spaceId, (rv.reviewers || []).map((x) => x.s)); to.delete(String(actor.name).toLowerCase()); text = 'Review requested' + (rv.note ? ': ' + rv.note : ''); await sendInbox(env, spaceId, to, kind, ref, title, text, actor.name); }
+    else { const to = new Set(rv.by && rv.by.u ? [String(rv.by.u).toLowerCase()] : []); text = (ev.kind === 'approved' ? 'Approved' : 'Asked for changes') + (ev.note ? ': ' + ev.note : ''); await sendInbox(env, spaceId, to, kind, ref, title, text, actor.name); }
+    return;
+  }
   else if (o.key[0] === 'r' && o.data) {
     const dbKey = 'p:' + o.key.split(':')[1]; const db = await env.DB.prepare('SELECT data FROM items WHERE space_id=? AND key=?').bind(spaceId, dbKey).first(); if (!db || !db.data) return;
     const page = JSON.parse(db.data); const prop = (page.props || []).find((p) => p.name === 'Assignee'); if (!prop) return;
     const val = o.data.cells && o.data.cells[prop.id]; if (!val) return;
-    if ((o.base | 0) !== 0) { const old = await env.DB.prepare('SELECT data FROM items WHERE space_id=? AND key=?').bind(spaceId, o.key).first(); /* the old value is already replaced; assignment is announced on every change of a non-empty assignee only when new */ }
     names.add(String(val).toLowerCase()); kind = 'assigned'; text = 'Assigned to you: ' + (title || 'a task'); ref = dbKey;
     if ((o.base | 0) !== 0) return;   // later edits of the row do not re-announce
   } else return;
-  for (const n of names) {
-    const agent = await env.DB.prepare('SELECT id, name FROM agents WHERE space_id=? AND slug=?').bind(spaceId, slug(n)).first();
-    if (agent) { await env.DB.prepare('INSERT INTO inbox(space_id,to_kind,to_id,at,kind,ref,title,text,from_name) VALUES(?,?,?,?,?,?,?,?,?)').bind(spaceId, 'agent', agent.id, now(), kind, ref, title || '', String(text).slice(0, 500), actor.name).run(); continue; }
-    const u = await env.DB.prepare('SELECT u.id FROM users u JOIN members m ON m.user_id=u.id WHERE m.space_id=? AND (u.username=? OR LOWER(u.display)=?)').bind(spaceId, n, n).first();
-    if (u) await env.DB.prepare('INSERT INTO inbox(space_id,to_kind,to_id,at,kind,ref,title,text,from_name) VALUES(?,?,?,?,?,?,?,?,?)').bind(spaceId, 'user', String(u.id), now(), kind, ref, title || '', String(text).slice(0, 500), actor.name).run();
-  }
+  names = await expandNames(env, spaceId, names);
+  await sendInbox(env, spaceId, names, kind, ref, title, text, actor.name);
 }
 
 // ---------- the routes ----------
@@ -297,8 +324,9 @@ async function handle(req, env) {
       return json({ seq: sq ? sq.seq : 0, role, name: sp.name, personal: !!sp.personal, entities: rows.results.map((r) => ({ key: r.key, kind: r.kind, data: r.data == null ? null : JSON.parse(r.data), version: r.version, seq: r.seq, by: r.by_name })), members: await membersOf(env, sid) });
     }
     if (sub === '/push' && method === 'POST') {
-      if (!canWrite) return fail('You can view this workspace but not change it.', 403);
-      const b = await body(req); if (b.__big) return fail('This change is too large to sync.', 413);
+      const commenter = role === 'commenter';
+      if (!canWrite && !commenter) return fail('You can view this workspace but not change it.', 403);
+      const b = await body(req); if (commenter && (b.ops || []).some((o) => !/^c:/.test(String(o.key || '')))) return fail('You can comment here, but not change pages.', 403); if (b.__big) return fail('This change is too large to sync.', 413);
       const by = b.by && b.by.kind === 'agent' ? { kind: 'agent', name: cleanName(b.by.name, 'Flowbin AI') + ' (for ' + me.display + ')' } : actor;
       try { return json(await pushItems(env, sid, b.ops, by)); } catch (e) { if (e instanceof HttpError) return fail(e.message, e.status); throw e; }
     }
@@ -313,9 +341,9 @@ async function handle(req, env) {
       const r = ROLES.includes(b.role) && b.role !== 'owner' ? b.role : 'editor'; await env.DB.prepare('INSERT INTO members(space_id,user_id,role,joined) VALUES(?,?,?,?) ON CONFLICT(space_id,user_id) DO NOTHING').bind(sid, u.id, r, now()).run(); await notifyRoom(env, sid, { t2: 'members' }); return json({ ok: true });
     }
     const mm = /^\/members\/(\d+)$/.exec(sub);
-    if (mm && method === 'PATCH') { if (!isOwner) return fail('Only the owner can change roles.', 403); const b = await body(req); const r = b.role === 'viewer' ? 'viewer' : 'editor'; await env.DB.prepare("UPDATE members SET role=? WHERE space_id=? AND user_id=? AND role<>'owner'").bind(r, sid, mm[1]).run(); await notifyRoom(env, sid, { t2: 'members' }); return json({ ok: true }); }
+    if (mm && method === 'PATCH') { if (!isOwner) return fail('Only the owner can change roles.', 403); const b = await body(req); const r = b.role === 'viewer' || b.role === 'commenter' ? b.role : 'editor'; await env.DB.prepare("UPDATE members SET role=? WHERE space_id=? AND user_id=? AND role<>'owner'").bind(r, sid, mm[1]).run(); await notifyRoom(env, sid, { t2: 'members' }); return json({ ok: true }); }
     if (mm && method === 'DELETE') { const uid = parseInt(mm[1], 10); if (uid !== me.id && !isOwner) return fail('Only the owner can remove people.', 403); const target = await roleOf(env, sid, uid); if (target === 'owner') return fail('The owner cannot be removed.'); await env.DB.prepare('DELETE FROM members WHERE space_id=? AND user_id=?').bind(sid, uid).run(); await notifyRoom(env, sid, { t2: 'members' }); return json({ ok: true }); }
-    if (sub === '/invites' && method === 'POST') { if (!isOwner) return fail('Only the owner can invite people.', 403); const b = await body(req); const code = rand(12); await env.DB.prepare('INSERT INTO invites(code,space_id,role,created_by,created,expires) VALUES(?,?,?,?,?,?)').bind(code, sid, b.role === 'viewer' ? 'viewer' : 'editor', me.id, now(), now() + 7 * DAY).run(); return json({ code, expires: now() + 7 * DAY }); }
+    if (sub === '/invites' && method === 'POST') { if (!isOwner) return fail('Only the owner can invite people.', 403); const b = await body(req); const code = rand(12); await env.DB.prepare('INSERT INTO invites(code,space_id,role,created_by,created,expires) VALUES(?,?,?,?,?,?)').bind(code, sid, b.role === 'viewer' || b.role === 'commenter' ? b.role : 'editor', me.id, now(), now() + 7 * DAY).run(); return json({ code, expires: now() + 7 * DAY }); }
     if (sub === '/invites' && method === 'GET') { if (!isOwner) return json({ invites: [] }); const rows = await env.DB.prepare('SELECT code, role, expires FROM invites WHERE space_id=? AND expires>? ORDER BY created DESC').bind(sid, now()).all(); return json({ invites: rows.results }); }
     const im = /^\/invites\/([a-f0-9]+)$/.exec(sub); if (im && method === 'DELETE') { if (!isOwner) return fail('Only the owner can do that.', 403); await env.DB.prepare('DELETE FROM invites WHERE code=? AND space_id=?').bind(im[1], sid).run(); return json({ ok: true }); }
     if (sub === '/activity' && method === 'GET') { const lim = Math.min(100, parseInt(url.searchParams.get('limit') || '50', 10) || 50); const rows = await env.DB.prepare('SELECT id, seq, at, actor_kind, actor_name, verb, kind, key, title FROM activity WHERE space_id=? ORDER BY id DESC LIMIT ?').bind(sid, lim).all(); return json({ activity: rows.results }); }

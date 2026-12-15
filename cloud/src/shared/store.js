@@ -67,12 +67,13 @@
     function createPage(o) {
         o = o || {};
         const parent = o.parent && get(o.parent) ? o.parent : null;
-        const p = { id: uid('p'), type: 'page', title: String(o.title || 'Untitled'), icon: o.icon || '', parent, pos: nextPos(parent), body: String(o.body || ''), created: now(), updated: now(), favorite: false, trashed: false, by: o.by || (FB.actor ? FB.actor.kind : 'you') };
+        const p = { id: uid('p'), type: o.type === 'design' ? 'design' : 'page', title: String(o.title || 'Untitled'), icon: o.icon || '', parent, pos: nextPos(parent), body: String(o.body || ''), created: now(), updated: now(), favorite: false, trashed: false, by: o.by || (FB.actor ? FB.actor.kind : 'you') };
+        if (p.type === 'design' && o.design) p.design = { id: String(o.design.id), edit: o.design.edit || null, view: o.design.view || null };
         ws.pages[p.id] = p; changed('page-new', p.id); return p;
     }
     function updatePage(id, patch) {
         const p = get(id); if (!p) throw new Error('No page with id ' + id);
-        for (const k of ['title', 'icon', 'body', 'favorite', 'cover', 'locked', 'tags', 'view']) if (patch[k] !== undefined) p[k] = patch[k];
+        for (const k of ['title', 'icon', 'body', 'favorite', 'cover', 'locked', 'tags', 'view', 'review']) if (patch[k] !== undefined) p[k] = patch[k];
         p.updated = now(); changed('page-edit', id); return p;
     }
     function isAncestor(a, b) { let c = get(b); let n = 0; while (c && n++ < 50) { if (c.id === a) return true; c = get(c.parent); } return false; }
